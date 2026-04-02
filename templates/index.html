@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Arena</title>
+<style>
+  :root {
+    --bg: #0d1117; --surface: #161b22; --border: #30363d;
+    --text: #e6edf3; --muted: #8b949e; --accent-a: #58a6ff;
+    --accent-b: #f78166; --accent-r: #a371f7; --green: #3fb950;
+    --red: #f85149;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  h1 { text-align: center; padding: 24px 0 8px; font-size: 28px; letter-spacing: -0.5px; }
+  h1 span { background: linear-gradient(135deg, var(--accent-a), var(--accent-r)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .subtitle { text-align: center; color: var(--muted); margin-bottom: 24px; font-size: 14px; }
+
+  .config-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; max-width: 1400px; margin: 0 auto; padding: 0 24px; }
+  .agent-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .agent-card h2 { font-size: 16px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .dot-a { background: var(--accent-a); }
+  .dot-b { background: var(--accent-b); }
+  .dot-r { background: var(--accent-r); }
+
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  textarea { width: 100%; min-height: 120px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 10px; font-size: 13px; resize: vertical; font-family: inherit; }
+  textarea:focus, select:focus, input:focus { outline: none; border-color: var(--accent-a); }
+  select, input[type="number"] { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 8px 10px; font-size: 13px; margin-bottom: 12px; }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+
+  .controls { max-width: 1400px; margin: 20px auto; padding: 0 24px; display: flex; gap: 12px; align-items: center; }
+  .controls label { margin-bottom: 0; }
+  .controls input[type="number"] { width: 80px; margin-bottom: 0; }
+  button { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .btn-start { background: var(--green); color: #000; }
+  .btn-start:hover { filter: brightness(1.15); }
+  .btn-stop { background: var(--red); color: #fff; }
+  .btn-stop:hover { filter: brightness(1.15); }
+  .btn-start:disabled, .btn-stop:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .status-bar { max-width: 1400px; margin: 12px auto; padding: 0 24px; font-size: 13px; color: var(--muted); }
+  .status-bar .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+  .badge-running { background: var(--green); color: #000; }
+  .badge-idle { background: var(--border); color: var(--muted); }
+
+  .arena { max-width: 1400px; margin: 16px auto; padding: 0 24px; }
+  .arena h2 { font-size: 18px; margin-bottom: 12px; }
+
+  #feed { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; max-height: 600px; overflow-y: auto; }
+  .msg { margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; position: relative; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  .msg-a { background: rgba(88,166,255,0.08); border-left: 3px solid var(--accent-a); }
+  .msg-b { background: rgba(247,129,102,0.08); border-left: 3px solid var(--accent-b); }
+  .msg-review { background: rgba(163,113,247,0.08); border-left: 3px solid var(--accent-r); }
+  .msg-system { background: rgba(63,185,80,0.08); border-left: 3px solid var(--green); }
+  .msg-error { background: rgba(248,81,73,0.08); border-left: 3px solid var(--red); }
+  .msg-header { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .msg-content { font-size: 13px; line-height: 1.6; white-space: pre-wrap; word-wrap: break-word; }
+  .msg-content.collapsed { max-height: 200px; overflow: hidden; position: relative; }
+  .msg-content.collapsed::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 60px; background: linear-gradient(transparent, var(--surface)); }
+  .expand-btn { font-size: 11px; color: var(--accent-a); cursor: pointer; margin-top: 4px; border: none; background: none; }
+
+  .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-top: 16px; }
+  .summary-card h3 { font-size: 14px; margin-bottom: 8px; color: var(--accent-r); }
+  .summary-card p { font-size: 13px; line-height: 1.6; color: var(--text); }
+  .prompt-change { font-size: 12px; color: var(--muted); margin-top: 8px; padding: 8px; background: var(--bg); border-radius: 6px; white-space: pre-wrap; }
+
+  @media (max-width: 900px) { .config-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<h1><span>Agent Arena</span></h1>
+<p class="subtitle">Pit two AI agents against each other, with a reviewer evolving their prompts</p>
+
+<div class="config-grid">
+  <!-- Agent A -->
+  <div class="agent-card">
+    <h2><span class="dot dot-a"></span> Agent A</h2>
+    <label>System Prompt</label>
+    <textarea id="prompt-a" placeholder="Define Agent A's personality and instructions..."></textarea>
+    <div class="row">
+      <div>
+        <label>Model</label>
+        <select id="model-a">
+          {% for m in models %}<option value="{{m}}">{{m}}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Temperature</label>
+        <input type="number" id="temp-a" value="1.0" min="0" max="1" step="0.1">
+      </div>
+    </div>
+  </div>
+
+  <!-- Agent B -->
+  <div class="agent-card">
+    <h2><span class="dot dot-b"></span> Agent B</h2>
+    <label>System Prompt</label>
+    <textarea id="prompt-b" placeholder="Define Agent B's personality and instructions..."></textarea>
+    <div class="row">
+      <div>
+        <label>Model</label>
+        <select id="model-b">
+          {% for m in models %}<option value="{{m}}">{{m}}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Temperature</label>
+        <input type="number" id="temp-b" value="1.0" min="0" max="1" step="0.1">
+      </div>
+    </div>
+  </div>
+
+  <!-- Reviewer -->
+  <div class="agent-card">
+    <h2><span class="dot dot-r"></span> Reviewer</h2>
+    <label>System Prompt</label>
+    <textarea id="prompt-r" placeholder="Define the reviewer's criteria and how it should evolve the agents..."></textarea>
+    <div class="row">
+      <div>
+        <label>Model</label>
+        <select id="model-r">
+          {% for m in models %}<option value="{{m}}">{{m}}</option>{% endfor %}
+        </select>
+      </div>
+      <div>
+        <label>Temperature</label>
+        <input type="number" id="temp-r" value="0.7" min="0" max="1" step="0.1">
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <div>
+    <label>Epochs</label>
+    <input type="number" id="num-epochs" value="3" min="1" max="20">
+  </div>
+  <div>
+    <label>Turns/Epoch</label>
+    <input type="number" id="turns-per-epoch" value="4" min="1" max="20">
+  </div>
+  <button class="btn-start" id="btn-start" onclick="startArena()">Start Arena</button>
+  <button class="btn-stop" id="btn-stop" onclick="stopArena()" disabled>Stop</button>
+</div>
+
+<div class="status-bar">
+  Status: <span id="status-badge" class="badge badge-idle">Idle</span>
+  <span id="status-text"></span>
+</div>
+
+<div class="arena">
+  <h2>Live Feed</h2>
+  <div id="feed"></div>
+  <div id="summaries"></div>
+</div>
+
+<script>
+let eventSource = null;
+
+function startArena() {
+  const config = {
+    agent_a: {
+      system_prompt: document.getElementById('prompt-a').value,
+      model: document.getElementById('model-a').value,
+      temperature: parseFloat(document.getElementById('temp-a').value),
+    },
+    agent_b: {
+      system_prompt: document.getElementById('prompt-b').value,
+      model: document.getElementById('model-b').value,
+      temperature: parseFloat(document.getElementById('temp-b').value),
+    },
+    reviewer: {
+      system_prompt: document.getElementById('prompt-r').value,
+      model: document.getElementById('model-r').value,
+      temperature: parseFloat(document.getElementById('temp-r').value),
+    },
+    num_epochs: parseInt(document.getElementById('num-epochs').value),
+    turns_per_epoch: parseInt(document.getElementById('turns-per-epoch').value),
+  };
+
+  document.getElementById('feed').innerHTML = '';
+  document.getElementById('summaries').innerHTML = '';
+
+  fetch('/api/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+  }).then(r => r.json()).then(data => {
+    if (data.error) { alert(data.error); return; }
+    document.getElementById('btn-start').disabled = true;
+    document.getElementById('btn-stop').disabled = false;
+    setBadge('running');
+    startSSE();
+  });
+}
+
+function stopArena() {
+  fetch('/api/stop', { method: 'POST' });
+}
+
+function setBadge(state) {
+  const badge = document.getElementById('status-badge');
+  if (state === 'running') {
+    badge.className = 'badge badge-running';
+    badge.textContent = 'Running';
+  } else {
+    badge.className = 'badge badge-idle';
+    badge.textContent = 'Idle';
+  }
+}
+
+function startSSE() {
+  if (eventSource) eventSource.close();
+  eventSource = new EventSource('/api/stream');
+  eventSource.onmessage = function(e) {
+    const evt = JSON.parse(e.data);
+    handleEvent(evt);
+  };
+  eventSource.onerror = function() {
+    eventSource.close();
+    document.getElementById('btn-start').disabled = false;
+    document.getElementById('btn-stop').disabled = true;
+    setBadge('idle');
+  };
+}
+
+function handleEvent(evt) {
+  const feed = document.getElementById('feed');
+  const summaries = document.getElementById('summaries');
+
+  switch (evt.type) {
+    case 'arena_start':
+      addMsg(feed, 'system', 'Arena Started',
+        `Epochs: ${evt.data.num_epochs} | Turns/Epoch: ${evt.data.turns_per_epoch}`);
+      break;
+
+    case 'epoch_start':
+      addMsg(feed, 'system', `Epoch ${evt.data.epoch}`, 'Starting new epoch...');
+      break;
+
+    case 'agent_message':
+      const cls = evt.data.agent === 'A' ? 'a' : 'b';
+      addMsg(feed, cls, `Agent ${evt.data.agent} — Epoch ${evt.data.epoch}, Turn ${evt.data.turn}`,
+        evt.data.content);
+      break;
+
+    case 'review_start':
+      addMsg(feed, 'review', 'Reviewer', `Reviewing epoch ${evt.data.epoch}...`);
+      break;
+
+    case 'review_response':
+      addMsg(feed, 'review', `Reviewer Analysis — Epoch ${evt.data.epoch}`, evt.data.content);
+      break;
+
+    case 'epoch_summary':
+      const card = document.createElement('div');
+      card.className = 'summary-card';
+      card.innerHTML = `
+        <h3>Epoch ${evt.data.epoch} Summary</h3>
+        <p>${escapeHtml(evt.data.summary)}</p>
+        <div class="prompt-change"><strong>New Agent A Prompt:</strong>\n${escapeHtml(evt.data.new_agent_a_prompt)}</div>
+        <div class="prompt-change"><strong>New Agent B Prompt:</strong>\n${escapeHtml(evt.data.new_agent_b_prompt)}</div>
+      `;
+      summaries.appendChild(card);
+      break;
+
+    case 'arena_end':
+      addMsg(feed, 'system', 'Arena Complete',
+        `Completed ${evt.data.total_epochs} epoch(s). See summaries below.`);
+      document.getElementById('btn-start').disabled = false;
+      document.getElementById('btn-stop').disabled = true;
+      setBadge('idle');
+      break;
+
+    case 'error':
+      addMsg(feed, 'error', 'Error', evt.data.message);
+      break;
+
+    case 'stream_end':
+      if (eventSource) eventSource.close();
+      document.getElementById('btn-start').disabled = false;
+      document.getElementById('btn-stop').disabled = true;
+      setBadge('idle');
+      break;
+
+    case 'log_saved':
+      addMsg(feed, 'system', 'Log Saved', evt.data.path);
+      break;
+  }
+
+  document.getElementById('status-text').textContent =
+    evt.type === 'agent_message' ? ` Epoch ${evt.data.epoch} Turn ${evt.data.turn}` :
+    evt.type === 'epoch_start' ? ` Epoch ${evt.data.epoch}` : '';
+
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function addMsg(container, type, header, content) {
+  const div = document.createElement('div');
+  const cls = type === 'a' ? 'msg-a' : type === 'b' ? 'msg-b' : type === 'review' ? 'msg-review' : type === 'error' ? 'msg-error' : 'msg-system';
+  const collapsed = content.length > 600 ? ' collapsed' : '';
+  div.className = `msg ${cls}`;
+  div.innerHTML = `
+    <div class="msg-header">${escapeHtml(header)} <span style="float:right;font-size:10px;color:#555">${new Date().toLocaleTimeString()}</span></div>
+    <div class="msg-content${collapsed}">${escapeHtml(content)}</div>
+    ${collapsed ? '<button class="expand-btn" onclick="toggleExpand(this)">Show more</button>' : ''}
+  `;
+  container.appendChild(div);
+}
+
+function toggleExpand(btn) {
+  const content = btn.previousElementSibling;
+  content.classList.toggle('collapsed');
+  btn.textContent = content.classList.contains('collapsed') ? 'Show more' : 'Show less';
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str || '';
+  return div.innerHTML;
+}
+</script>
+</body>
+</html>
